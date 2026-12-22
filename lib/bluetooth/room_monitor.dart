@@ -35,7 +35,7 @@ const _timeout = Duration(seconds: 5);
 class RoomMonitor extends ChangeNotifier {
   RoomMonitor({this.interval = const Duration(seconds: 1)});
 
-  final Duration interval;
+  Duration interval;
 
   var _readings = <String, StationReading>{};
 

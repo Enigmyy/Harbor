@@ -4,7 +4,7 @@ import 'package:harbor/app.dart';
 import 'package:harbor/bluetooth/v1_power.dart';
 import 'package:harbor/bluetooth/v2_power.dart';
 import 'package:harbor/saved_stations.dart';
-import 'package:harbor/screens/home_screen.dart';
+import 'package:harbor/screens/settings_page.dart';
 import 'package:harbor/screens/v2_station_sheet.dart';
 import 'package:harbor/settings.dart';
 import 'package:material_ui/material_ui.dart';
@@ -146,6 +146,20 @@ Future<SavedStations> _open(
   return saved;
 }
 
+// The settings list runs past the bottom of the test screen.
+Future<void> _scrollTo(WidgetTester tester, String text) async {
+  await tester.scrollUntilVisible(
+    find.text(text),
+    200,
+    scrollable: find.descendant(
+      of: find.byType(SettingsPage),
+      matching: find.byType(Scrollable),
+    ),
+  );
+  // A tap on a list that's still moving only stops it.
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets('lists base stations and skips other devices', (tester) async {
     final ble = _FakeBle();
@@ -176,10 +190,28 @@ void main() {
 
   testWidgets('offers another scan when nothing turns up', (tester) async {
     await _open(tester, _FakeBle());
-    await tester.pump(scanWindow);
+    await tester.pump(const Duration(seconds: 20));
 
     expect(find.text('No base stations found'), findsOneWidget);
     expect(find.text('Scan again'), findsOneWidget);
+  });
+
+  testWidgets('scans for as long as the settings page says', (tester) async {
+    await _open(tester, _FakeBle());
+
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('10 s'));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Scan again'));
+    await tester.pump();
+
+    await tester.pump(const Duration(seconds: 9));
+    expect(find.text('Looking for base stations'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('No base stations found'), findsOneWidget);
   });
 
   testWidgets('Room tab points back to Stations until something is found', (
@@ -472,6 +504,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
+    await _scrollTo(tester, 'Standby instead of sleep');
     await tester.tap(find.text('Standby instead of sleep'));
     await tester.pumpAndSettle();
     await tester.pageBack();
@@ -497,6 +530,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
+    await _scrollTo(tester, 'Forget saved stations');
     await tester.tap(find.text('Forget saved stations'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Forget'));
@@ -504,6 +538,32 @@ void main() {
 
     expect(saved.nickname('LHB-D20A32D4'), isNull);
     expect(saved.groups, isEmpty);
+  });
+
+  testWidgets('clears found stations and scans again', (tester) async {
+    final ble = _FakeBle();
+    await _open(tester, ble);
+    ble.updateScanResult(
+      BleDevice(deviceId: 'f4:7f:ad:38:ca:a2', name: 'LHB-D20A32D4'),
+    );
+    await tester.pump();
+
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await _scrollTo(tester, 'Clear found stations');
+    await tester.tap(find.text('Clear found stations'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Clear'));
+    await tester.pumpAndSettle();
+    expect(find.text('Found stations cleared'), findsOneWidget);
+
+    await tester.pageBack();
+    // Not settle: the scan's progress bar keeps moving.
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.text('LHB-D20A32D4'), findsNothing);
+    expect(find.text('Looking for base stations'), findsOneWidget);
   });
 
   testWidgets('shows what a switch did in the Bluetooth log', (tester) async {
@@ -518,6 +578,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
+    await _scrollTo(tester, 'Bluetooth log');
     await tester.tap(find.text('Bluetooth log'));
     await tester.pumpAndSettle();
 

@@ -36,4 +36,20 @@ void main() {
     // So the launch screen matches next time.
     expect(nightModes, ['system']);
   });
+
+  test(
+    'scans for 20 s and checks the room every second until changed',
+    () async {
+      final settings = await Settings.load();
+      expect(settings.scanDuration, const Duration(seconds: 20));
+      expect(settings.roomInterval, const Duration(seconds: 1));
+
+      await settings.setScanDuration(const Duration(minutes: 1));
+      await settings.setRoomInterval(const Duration(seconds: 5));
+
+      final loaded = await Settings.load();
+      expect(loaded.scanDuration, const Duration(minutes: 1));
+      expect(loaded.roomInterval, const Duration(seconds: 5));
+    },
+  );
 }

@@ -15,9 +15,6 @@ import 'package:harbor/settings.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:universal_ble/universal_ble.dart';
 
-/// Scans stop on their own after this long, to save battery.
-const scanWindow = Duration(seconds: 20);
-
 const _settingsChannel = MethodChannel('harbor/settings');
 const _shortcutChannel = MethodChannel('harbor/shortcuts');
 
@@ -165,7 +162,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
     );
-    if (mounted) _scanTimer = Timer(scanWindow, _stopScan);
+    if (mounted) _scanTimer = Timer(widget.settings.scanDuration, _stopScan);
   }
 
   void _stopScan() {
@@ -182,6 +179,7 @@ class _HomeScreenState extends State<HomeScreen> {
   // Safe to call while already watching; the monitor just starts over.
   void _watchRoom() {
     if (_status != _Status.ready || _stations.isEmpty) return;
+    _monitor.interval = widget.settings.roomInterval;
     _monitor.start(
       _stations.map((deviceId, station) => MapEntry(deviceId, station.version)),
     );
@@ -268,14 +266,29 @@ class _HomeScreenState extends State<HomeScreen> {
     await _monitor.stop();
     _opening = false;
     if (!mounted) return;
+    var cleared = false;
     await Navigator.push(
       context,
       MaterialPageRoute<void>(
-        builder: (_) =>
-            SettingsPage(settings: widget.settings, saved: widget.saved),
+        builder: (_) => SettingsPage(
+          settings: widget.settings,
+          saved: widget.saved,
+          onClearFound: () {
+            cleared = true;
+            // Coming back to the app while on this page can start either one.
+            _stopScan();
+            _monitor.stop().ignore();
+            setState(_stations.clear);
+          },
+        ),
       ),
     );
-    if (mounted && _showRoom) _watchRoom();
+    if (!mounted) return;
+    if (cleared) {
+      await _refresh();
+    } else if (_showRoom) {
+      _watchRoom();
+    }
   }
 
   Future<void> _switch(

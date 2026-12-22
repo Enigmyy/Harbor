@@ -1,6 +1,7 @@
 package app.harbor.basestations
 
 import android.app.UiModeManager
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -58,6 +59,12 @@ class MainActivity : FlutterActivity() {
                         result.success(null)
                     }
                     "appVersion" -> result.success(packageManager.getPackageInfo(packageName, 0).versionName)
+                    "openUrl" -> try {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(call.arguments as String)))
+                        result.success(null)
+                    } catch (e: ActivityNotFoundException) {
+                        result.error("noBrowser", e.message, null)
+                    }
                     else -> result.notImplemented()
                 }
             }
