@@ -34,13 +34,18 @@ Station 2.0 and HTC Vive Base Station 1.0.
 - **Groups:** put stations in a group, like "Office", and switch the whole group on or to sleep.
 - **Shortcuts:** long-press the Harbor icon for "All on" and "Sleep all", or drag them onto your
   home screen.
-- **Room tab:** a live view of each station's signal and Bluetooth response time, plus the state
-  and channel of 2.0 stations, with a warning when two 2.0 stations share a channel. Harbor
-  stays connected to the stations while the tab is open.
+- **Room tab:** a live view of each station's signal and Bluetooth response time, in numbers
+  and in words like "Strong" or "Slow", plus the state and channel of 2.0 stations. It shows how
+  many stations are connected, says when one can't be reached, suggests moving closer when the
+  signal is weak, and warns when two 2.0 stations share a channel. Harbor stays connected to
+  the stations while the tab is open.
 - Everywhere else it connects only while it sends a command, then lets go of the station.
-- **Settings:** a light, dark or system theme, and standby instead of sleep for 2.0 stations
-  when switching from the list or a shortcut. You can also forget every saved nickname, group
-  and ID there, and open a Bluetooth log to copy into a bug report.
+- **Help tab:** what Harbor needs, what to try when stations don't show up or won't switch,
+  and how to update a base station's firmware.
+- **Settings:** a light, dark or system theme; how long a scan lasts; how often the Room tab
+  checks the stations; and standby instead of sleep for 2.0 stations when switching from the
+  list or a shortcut. You can clear nicknames, the found stations, or every saved nickname,
+  group and ID, and open a Bluetooth log to copy into a bug report.
 - Needs only Android's Nearby devices permission, never your location.
 
 ### Planned
@@ -114,3 +119,7 @@ of the License, or (at your option) any later version.
 Harbor is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without
 even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See
 [LICENSE](LICENSE) for the full text.
+
+## AI
+
+This app was tested, debugged and helped created using claude to save time during development.
