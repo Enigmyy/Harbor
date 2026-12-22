@@ -23,6 +23,15 @@ void main() {
     expect((await SavedStations.load()).nickname('LHB-D20A32D4'), isNull);
   });
 
+  test('treats a nickname that is just the advertised name as none', () async {
+    final saved = await SavedStations.load();
+    await saved.setNickname('LHB-D20A32D4', 'Left of the TV');
+
+    await saved.setNickname('LHB-D20A32D4', ' LHB-D20A32D4 ');
+
+    expect(saved.nickname('LHB-D20A32D4'), isNull);
+  });
+
   test('keeps a 1.0 ID across loads', () async {
     await (await SavedStations.load()).setV1Id('HTC BS 3A34CD', '12AB34CD');
 
@@ -65,6 +74,19 @@ void main() {
 
     await saved.setGroup('HTC BS 3A34CD', '');
     expect(saved.groups, ['Office']);
+  });
+
+  test('joins a group typed in another case', () async {
+    final saved = await SavedStations.load();
+    await saved.setGroup('LHB-D20A32D4', 'Living Room');
+    await saved.setGroup('LHB-3A1B2C3D', 'living room');
+    expect(saved.group('LHB-3A1B2C3D'), 'Living Room');
+    expect(saved.groups, ['Living Room']);
+
+    // Alone in its group, a station can still change the case.
+    await saved.setGroup('HTC BS 3A34CD', 'Office');
+    await saved.setGroup('HTC BS 3A34CD', 'office');
+    expect(saved.group('HTC BS 3A34CD'), 'office');
   });
 
   test('clears nicknames but keeps groups and 1.0 IDs', () async {

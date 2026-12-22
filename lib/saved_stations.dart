@@ -28,15 +28,27 @@ class SavedStations extends ChangeNotifier {
       if (key.startsWith('group:')) _prefs.getString(key)!,
   }.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
 
-  /// A blank [nickname] clears it, so the advertised name shows again.
-  Future<void> setNickname(String name, String nickname) =>
-      _save('nickname:$name', nickname.trim());
+  /// A blank [nickname], or the advertised name itself, clears it, so the
+  /// advertised name shows again.
+  Future<void> setNickname(String name, String nickname) {
+    final trimmed = nickname.trim();
+    return _save('nickname:$name', trimmed == name ? '' : trimmed);
+  }
 
   Future<void> setV1Id(String name, String id) => _save('v1Id:$name', id);
 
-  /// A blank [group] takes the station out of its group.
-  Future<void> setGroup(String name, String group) =>
-      _save('group:$name', group.trim());
+  /// A blank [group] takes the station out of its group. A group other
+  /// stations are in keeps its spelling, whatever the case typed.
+  Future<void> setGroup(String name, String group) {
+    final trimmed = group.trim();
+    // Not the station's own entry, so one alone in a group can recase it.
+    final existing = [
+      for (final key in _prefs.keys)
+        if (key.startsWith('group:') && key != 'group:$name')
+          _prefs.getString(key)!,
+    ].where((other) => other.toLowerCase() == trimmed.toLowerCase());
+    return _save('group:$name', existing.firstOrNull ?? trimmed);
+  }
 
   /// Clears every nickname, group and 1.0 ID, but not the settings.
   Future<void> forgetAll() => _removeWhere(

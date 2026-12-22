@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
+import 'package:harbor/bluetooth/connection.dart';
 import 'package:harbor/bluetooth/room_monitor.dart';
 import 'package:harbor/bluetooth/station_version.dart';
 import 'package:harbor/bluetooth/v1_power.dart';
@@ -111,9 +112,16 @@ class _HomeScreenState extends State<HomeScreen> {
         'takeShortcut',
       );
       if (!mounted) return;
-      if (shortcut == 'on' || shortcut == 'sleep') {
+      final covered = ModalRoute.isCurrentOf(context) == false;
+      // Mid-switch there's no scan for it to wait on, so it would fire on a later one.
+      if ((shortcut == 'on' || shortcut == 'sleep') && !_switching) {
+        // The user asked for it, so close whatever is over the list.
+        if (covered) Navigator.popUntil(context, (route) => route.isFirst);
         _selectTab(0);
         _shortcutOn = shortcut == 'on';
+      } else if (covered) {
+        // A sheet or Settings is open, and a scan would empty the list under it.
+        return;
       }
       switch (_tab) {
         case 0:
@@ -167,7 +175,18 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
     );
-    if (mounted) _scanTimer = Timer(widget.settings.scanDuration, _stopScan);
+    // _stopScan may have run while the scan was starting.
+    _scanTimer?.cancel();
+    if (mounted && _scanning) {
+      _scanTimer = Timer(widget.settings.scanDuration, _scanTimedOut);
+    }
+  }
+
+  void _scanTimedOut() {
+    // A shortcut that already found stations switches them now, not never.
+    final on = _shortcutTimer?.isActive == true ? _shortcutOn : null;
+    _stopScan();
+    if (on != null) _switch(_stations, on: on);
   }
 
   void _stopScan() {
@@ -200,6 +219,8 @@ class _HomeScreenState extends State<HomeScreen> {
     } else {
       _monitor.stop().ignore();
     }
+    // Found stations can be cleared from Settings while on another tab.
+    if (index == 0 && _stations.isEmpty && _status == _Status.ready) _refresh();
   }
 
   void _onScanResult(BleDevice device) {
@@ -237,8 +258,10 @@ class _HomeScreenState extends State<HomeScreen> {
     // No scanning while connecting, same as the Room tab.
     _stopScan();
     // The monitor can still be mid-disconnect from the Room tab, and that
-    // would take the sheet's connection down with it.
+    // would take the sheet's connection down with it. So can a sheet that
+    // was just swiped away.
     await _monitor.stop();
+    await commandsDone;
     _opening = false;
     if (!mounted || _tab != 0) return;
     await showModalBottomSheet<void>(
@@ -265,6 +288,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _openSettings() async {
     if (_opening) return;
     _opening = true;
+    final wasScanning = _scanning;
     _stopScan();
     // The page covers the Room tab, so there's nothing to watch for meanwhile.
     await _monitor.stop();
@@ -288,7 +312,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
     if (!mounted) return;
-    if (cleared) {
+    if (cleared || wasScanning) {
       await _refresh();
     } else if (_showRoom) {
       _watchRoom();
@@ -302,8 +326,9 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_switching || _opening) return;
     setState(() => _switching = true);
     _stopScan();
-    // Same as opening a sheet: the Room tab may still be letting go.
+    // Same as opening a sheet: the Room tab or a sheet may still be letting go.
     await _monitor.stop();
+    await commandsDone;
     final targets = stations.entries.toList();
     final standby = widget.settings.standby;
     final v2Power = on
@@ -384,7 +409,7 @@ class _HomeScreenState extends State<HomeScreen> {
         bottom: _scanning
             ? const PreferredSize(
                 preferredSize: Size.fromHeight(4),
-                child: LinearProgressIndicator(),
+                child: LinearProgressIndicator(semanticsLabel: 'Scanning'),
               )
             : null,
       ),
@@ -515,6 +540,28 @@ class _StationList extends StatelessWidget {
     final onSwitch = this.onSwitch;
     final off = standby ? 'in standby' : 'to sleep';
 
+    // On a narrow screen or with large text, a 2.0's Bluetooth name no longer
+    // fits beside a card's button, so the buttons go underneath.
+    // shortcut: the widths are fitted by eye to the current labels. Measure
+    // the button instead if the labels change.
+    final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
+    final beside =
+        MediaQuery.sizeOf(context).width >= (standby ? 370 : 340) * textScale;
+
+    // Labelled, as the power icon alone reads as "off" to most people.
+    Widget switchButton(
+      String tooltip,
+      Map<String, _Station> targets, {
+      required bool on,
+    }) => Tooltip(
+      message: tooltip,
+      child: FilledButton.tonalIcon(
+        onPressed: onSwitch == null ? null : () => onSwitch(targets, on: on),
+        icon: Icon(on ? Icons.power_settings_new : Icons.bedtime_outlined),
+        label: Text(on ? 'On' : (standby ? 'Standby' : 'Sleep')),
+      ),
+    );
+
     // Padding that lines the buttons up with the sleep button on each card.
     Widget switchRow(
       String label,
@@ -523,10 +570,16 @@ class _StationList extends StatelessWidget {
       EdgeInsets padding = const EdgeInsets.fromLTRB(20, 4, 28, 4),
     }) => Padding(
       padding: padding,
-      child: Row(
-        spacing: 4,
+      // A long name puts the buttons on a line of their own. They always go
+      // there when the card buttons go underneath, to match.
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        runSpacing: 4,
         children: [
-          Expanded(
+          SizedBox(
+            width: beside ? null : double.infinity,
             child: Text(
               label,
               style: theme.textTheme.titleSmall?.copyWith(
@@ -534,53 +587,58 @@ class _StationList extends StatelessWidget {
               ),
             ),
           ),
-          IconButton.filledTonal(
-            tooltip: 'Switch $name on',
-            onPressed: onSwitch == null
-                ? null
-                : () => onSwitch(group, on: true),
-            icon: const Icon(Icons.power_settings_new),
-          ),
-          IconButton.filledTonal(
-            tooltip: 'Put $name $off',
-            onPressed: onSwitch == null
-                ? null
-                : () => onSwitch(group, on: false),
-            icon: const Icon(Icons.bedtime_outlined),
+          Wrap(
+            spacing: 8,
+            children: [
+              switchButton('Switch $name on', group, on: true),
+              switchButton('Put $name $off', group, on: false),
+            ],
           ),
         ],
       ),
     );
 
-    Widget card(String deviceId, _Station station) => Card(
-      child: ListTile(
-        leading: Icon(Icons.sensors, color: colors.primary),
-        title: Text(title(station)),
-        subtitle: Text(
-          [
-            if (saved.nickname(station.name) != null) station.name,
-            station.version.label,
-            if (station.rssi != null) '${station.rssi} dBm',
-          ].join(' · '),
-        ),
-        trailing: deviceId == switchingNow
-            ? const Padding(
-                padding: EdgeInsets.all(12),
-                child: SizedBox.square(
-                  dimension: 24,
-                  child: CircularProgressIndicator(strokeWidth: 3),
-                ),
-              )
-            : IconButton(
-                tooltip: 'Put ${title(station)} $off',
-                onPressed: onSwitch == null
-                    ? null
-                    : () => onSwitch({deviceId: station}, on: false),
-                icon: const Icon(Icons.bedtime_outlined),
+    Widget card(String deviceId, _Station station) {
+      // The button stays in place, hidden, so the card keeps its size.
+      final button = Stack(
+        alignment: Alignment.center,
+        children: [
+          Visibility.maintain(
+            visible: deviceId != switchingNow,
+            child: switchButton('Put ${title(station)} $off', {
+              deviceId: station,
+            }, on: false),
+          ),
+          if (deviceId == switchingNow)
+            const SizedBox.square(
+              dimension: 24,
+              child: CircularProgressIndicator(strokeWidth: 3),
+            ),
+        ],
+      );
+      return Card(
+        child: ListTile(
+          leading: Icon(Icons.sensors, color: colors.primary),
+          title: Text(title(station)),
+          subtitle: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                [
+                  if (saved.nickname(station.name) != null) station.name,
+                  station.version.label,
+                  if (station.rssi != null) '${station.rssi} dBm',
+                ].join(' · '),
               ),
-        onTap: onOpen == null ? null : () => onOpen(deviceId, station),
-      ),
-    );
+              if (!beside) ...[const SizedBox(height: 8), button],
+            ],
+          ),
+          trailing: beside ? button : null,
+          onTap: onOpen == null ? null : () => onOpen(deviceId, station),
+        ),
+      );
+    }
 
     final groups = <String, Map<String, _Station>>{};
     final ungrouped = <String, _Station>{};
@@ -649,8 +707,9 @@ class _Message extends StatelessWidget {
     final colors = theme.colorScheme;
     final label = actionLabel;
 
+    // Scrolls at large text sizes, centred while it fits.
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
