@@ -27,7 +27,10 @@ class MainActivity : FlutterActivity() {
 
     private fun readShortcut(intent: Intent) {
         // Reopening from Recents replays the intent the app was started with.
-        if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) {
+        // Only the non-exported alias counts, so other apps can't switch stations through us.
+        if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0 &&
+            intent.component?.className == "$packageName.ShortcutActivity"
+        ) {
             shortcut = intent.getStringExtra("switchAll")
         }
     }

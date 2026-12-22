@@ -35,6 +35,11 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- Launcher shortcuts start as Harbor, so other apps can't reach this. -->
+        <activity-alias
+            android:name=".ShortcutActivity"
+            android:targetActivity=".MainActivity"
+            android:exported="false" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

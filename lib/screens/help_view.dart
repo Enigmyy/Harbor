@@ -60,7 +60,10 @@ class _Section extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 8,
           children: [
-            Text(title, style: theme.textTheme.titleMedium),
+            Semantics(
+              header: true,
+              child: Text(title, style: theme.textTheme.titleMedium),
+            ),
             for (final tip in tips)
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,

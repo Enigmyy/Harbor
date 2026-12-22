@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Long-press the app icon. MainActivity passes the switchAll extra on to Flutter. -->
+<!-- Long-press the app icon. ShortcutActivity (MainActivity alias) passes the switchAll extra on to Flutter. -->
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
     <shortcut
         android:shortcutId="all_on"
@@ -9,7 +9,7 @@
         <intent
             android:action="android.intent.action.VIEW"
             android:targetPackage="app.harbor.basestations"
-            android:targetClass="app.harbor.basestations.MainActivity">
+            android:targetClass="app.harbor.basestations.ShortcutActivity">
             <extra android:name="switchAll" android:value="on" />
         </intent>
     </shortcut>
@@ -21,7 +21,7 @@
         <intent
             android:action="android.intent.action.VIEW"
             android:targetPackage="app.harbor.basestations"
-            android:targetClass="app.harbor.basestations.MainActivity">
+            android:targetClass="app.harbor.basestations.ShortcutActivity">
             <extra android:name="switchAll" android:value="sleep" />
         </intent>
     </shortcut>

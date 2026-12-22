@@ -5,6 +5,7 @@ import 'package:harbor/bluetooth/v1_power.dart';
 import 'package:harbor/bluetooth/v2_power.dart';
 import 'package:harbor/saved_stations.dart';
 import 'package:harbor/screens/settings_page.dart';
+import 'package:harbor/screens/v1_station_sheet.dart';
 import 'package:harbor/screens/v2_station_sheet.dart';
 import 'package:harbor/settings.dart';
 import 'package:material_ui/material_ui.dart';
@@ -29,8 +30,13 @@ class _FakeBle extends UniversalBlePlatform {
 
   // Makes letting go of a station take a while, like a real one can.
   var disconnectDelay = Duration.zero;
+  var connectDelay = Duration.zero;
+  var startScanDelay = Duration.zero;
+  var scans = 0;
 
   final connected = <String>{};
+  // Connects started and disconnects finished, in order.
+  final links = <String>[];
   final writes = <({String service, String characteristic, Uint8List value})>[];
 
   @override
@@ -40,6 +46,9 @@ class _FakeBle extends UniversalBlePlatform {
     bool autoConnect = false,
     ConnectionPlatformConfig? platformConfig,
   }) async {
+    links.add('connect $deviceId');
+    // A zero delay would still leave a timer pending at the end of a test.
+    if (connectDelay > Duration.zero) await Future<void>.delayed(connectDelay);
     if (!reachable) return;
     connected.add(deviceId);
     updateConnection(deviceId, true);
@@ -48,6 +57,7 @@ class _FakeBle extends UniversalBlePlatform {
   @override
   Future<void> disconnect(String deviceId) async {
     await Future<void>.delayed(disconnectDelay);
+    links.add('disconnect $deviceId');
     connected.remove(deviceId);
     updateConnection(deviceId, false);
   }
@@ -106,7 +116,12 @@ class _FakeBle extends UniversalBlePlatform {
   Future<void> startScan({
     ScanFilter? scanFilter,
     PlatformConfig? platformConfig,
-  }) async {}
+  }) async {
+    scans++;
+    if (startScanDelay > Duration.zero) {
+      await Future<void>.delayed(startScanDelay);
+    }
+  }
 
   @override
   Future<void> stopScan() async {}
@@ -121,16 +136,7 @@ Future<SavedStations> _open(
   _FakeBle ble, {
   String? shortcut,
 }) async {
-  // Like MainActivity, hands the shortcut over once.
-  var pending = shortcut;
-  tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-    const MethodChannel('harbor/shortcuts'),
-    (call) async {
-      final taken = pending;
-      pending = null;
-      return taken;
-    },
-  );
+  _handOver(tester, shortcut);
   tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
     const MethodChannel('harbor/settings'),
     (call) async => call.method == 'appVersion' ? '0.1.0' : null,
@@ -144,6 +150,42 @@ Future<SavedStations> _open(
   );
   await tester.pump();
   return saved;
+}
+
+// Like MainActivity, hands the shortcut over once.
+void _handOver(WidgetTester tester, String? shortcut) {
+  var pending = shortcut;
+  tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+    const MethodChannel('harbor/shortcuts'),
+    (call) async {
+      final taken = pending;
+      pending = null;
+      return taken;
+    },
+  );
+}
+
+// Off to the launcher and back, maybe through one of the app's shortcuts.
+Future<void> _comeBack(WidgetTester tester, {String? shortcut}) async {
+  _handOver(tester, shortcut);
+  for (final state in [
+    AppLifecycleState.inactive,
+    AppLifecycleState.hidden,
+    AppLifecycleState.inactive,
+    AppLifecycleState.resumed,
+  ]) {
+    tester.binding.handleAppLifecycleStateChanged(state);
+  }
+  await tester.pump();
+}
+
+void _largeTextPhone(WidgetTester tester) {
+  tester.view
+    ..physicalSize = const Size(360, 640)
+    ..devicePixelRatio = 1;
+  tester.platformDispatcher.textScaleFactorTestValue = 2;
+  addTearDown(tester.view.reset);
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 }
 
 // The settings list runs past the bottom of the test screen.
@@ -203,9 +245,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('10 s'));
     await tester.pumpAndSettle();
+    // Leaving the page picks the scan up again.
     await tester.pageBack();
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Scan again'));
     await tester.pump();
 
     await tester.pump(const Duration(seconds: 9));
@@ -226,7 +267,51 @@ void main() {
     await tester.tap(find.text('Go to Stations'));
     await tester.pump();
     expect(find.text('Nothing to watch yet'), findsNothing);
-    expect(find.text('No base stations found'), findsOneWidget);
+    expect(find.text('Looking for base stations'), findsOneWidget);
+  });
+
+  testWidgets('scans again after clearing found stations from the Room tab', (
+    tester,
+  ) async {
+    final ble = _FakeBle();
+    await _open(tester, ble);
+    ble.updateScanResult(
+      BleDevice(deviceId: 'f4:7f:ad:38:ca:a2', name: 'LHB-D20A32D4'),
+    );
+    await tester.pump();
+    await tester.tap(find.text('Room'));
+    await tester.pump(const Duration(seconds: 1));
+
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await _scrollTo(tester, 'Clear found stations');
+    await tester.tap(find.text('Clear found stations'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Clear'));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Nothing to watch yet'), findsOneWidget);
+
+    await tester.tap(find.text('Go to Stations'));
+    await tester.pump();
+    expect(find.text('Looking for base stations'), findsOneWidget);
+    expect(ble.scans, 2);
+  });
+
+  testWidgets('picks an interrupted scan up again after Settings', (
+    tester,
+  ) async {
+    final ble = _FakeBle();
+    await _open(tester, ble);
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.text('Looking for base stations'), findsOneWidget);
+    expect(ble.scans, 2);
   });
 
   testWidgets('Help tab shows its tips and stops the scan', (tester) async {
@@ -288,7 +373,12 @@ void main() {
         tester.widget(find.byType(SegmentedButton<V2Power>));
     expect(powerButton().selected, {V2Power.standby});
 
-    await tester.tap(find.text('On'));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(SegmentedButton<V2Power>),
+        matching: find.text('On'),
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(ble.writes.single.characteristic, v2PowerCharacteristic);
@@ -330,8 +420,12 @@ void main() {
 
     await tester.tap(find.text('HTC BS 3A34CD'));
     await tester.pumpAndSettle();
-    FilledButton sleepButton() =>
-        tester.widget(find.widgetWithText(FilledButton, 'Sleep'));
+    // The list behind the sheet has Sleep buttons too.
+    final sleep = find.descendant(
+      of: find.byType(V1StationSheet),
+      matching: find.widgetWithText(FilledButton, 'Sleep'),
+    );
+    FilledButton sleepButton() => tester.widget(sleep);
     expect(sleepButton().onPressed, isNull);
 
     await tester.enterText(find.byType(TextField), '12AB34CE');
@@ -344,7 +438,7 @@ void main() {
 
     await tester.enterText(find.byType(TextField), '12AB34CD');
     await tester.pump();
-    await tester.tap(find.text('Sleep'));
+    await tester.tap(sleep);
     await tester.pumpAndSettle();
 
     expect(
@@ -376,7 +470,10 @@ void main() {
 
     expect(find.text('12AB34CD'), findsOneWidget);
     final sleepButton = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'Sleep'),
+      find.descendant(
+        of: find.byType(V1StationSheet),
+        matching: find.widgetWithText(FilledButton, 'Sleep'),
+      ),
     );
     expect(sleepButton.onPressed, isNotNull);
   });
@@ -417,6 +514,8 @@ void main() {
         BleDevice(deviceId: 'a5:03:4a:3e:84:e3', name: 'HTC BS 3A34CD'),
       );
     await tester.pump();
+    expect(find.widgetWithText(FilledButton, 'On'), findsOneWidget);
+    expect(tester.getSize(find.byTooltip('Switch all on')).height, 48);
 
     await tester.tap(find.byTooltip('Switch all on'));
     await tester.pumpAndSettle();
@@ -532,7 +631,10 @@ void main() {
       ..updateScanResult(
         BleDevice(deviceId: 'a5:03:4a:3e:84:e3', name: 'HTC BS 3A34CD'),
       );
-    await tester.pump();
+    // Past the end of the scan, or leaving Settings would start it over.
+    await tester.pump(const Duration(seconds: 20));
+    // All stations and each card.
+    expect(find.widgetWithText(FilledButton, 'Sleep'), findsNWidgets(3));
 
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
@@ -541,6 +643,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.pageBack();
     await tester.pumpAndSettle();
+    expect(find.widgetWithText(FilledButton, 'Standby'), findsNWidgets(3));
+    expect(find.text('Sleep'), findsNothing);
     await tester.tap(find.byTooltip('Put all in standby'));
     await tester.pumpAndSettle();
 
@@ -553,6 +657,49 @@ void main() {
       find.text('1 station put in standby. 1 station put to sleep.'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('fits the station list on a phone at large text sizes', (
+    tester,
+  ) async {
+    final ble = _FakeBle();
+    final saved = await _open(tester, ble);
+    await saved.setNickname('LHB-D20A32D4', 'Left of the TV by the window');
+    await saved.setGroup('LHB-D20A32D4', 'Upstairs living room and hall');
+    ble
+      ..updateScanResult(
+        BleDevice(deviceId: 'f4:7f:ad:38:ca:a2', name: 'LHB-D20A32D4'),
+      )
+      ..updateScanResult(
+        BleDevice(deviceId: 'a5:03:4a:3e:84:e3', name: 'HTC BS 3A34CD'),
+      );
+    await tester.pump();
+    // Only once the list is up. The waiting screen before it is another matter.
+    tester.view
+      ..physicalSize = const Size(360, 640)
+      ..devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    // Overflow would already have failed the test. Standby is the wider label.
+    for (final standby in [false, true]) {
+      await tester
+          .widget<HarborApp>(find.byType(HarborApp))
+          .settings
+          .setStandby(standby);
+      await tester.pump();
+      final off = standby ? 'in standby' : 'to sleep';
+      expect(
+        tester
+            .getTopLeft(find.byTooltip('Put Left of the TV by the window $off'))
+            .dy,
+        greaterThan(
+          tester.getBottomLeft(find.text('Left of the TV by the window')).dy,
+        ),
+        reason: 'the button goes under the name instead of squeezing it',
+      );
+    }
   });
 
   testWidgets('forgets saved stations from the settings page', (tester) async {
@@ -679,5 +826,188 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
 
     expect(find.byType(V2StationSheet), findsOneWidget);
+  });
+
+  testWidgets('waits for a swiped-away sheet before connecting again', (
+    tester,
+  ) async {
+    final ble = _FakeBle()..connectDelay = const Duration(seconds: 1);
+    await _open(tester, ble);
+    ble.updateScanResult(
+      BleDevice(deviceId: 'f4:7f:ad:38:ca:a2', name: 'LHB-D20A32D4'),
+    );
+    await tester.pump();
+
+    await tester.tap(find.text('LHB-D20A32D4'));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tapAt(const Offset(200, 100));
+    await tester.pump();
+    // Reopened while the first sheet's read is still connecting.
+    await tester.tap(find.text('LHB-D20A32D4'));
+    await tester.pump(const Duration(milliseconds: 1500));
+    expect(find.byType(V2StationSheet), findsOneWidget);
+    await tester.tapAt(const Offset(200, 100));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Put all to sleep'));
+    await tester.pump(const Duration(seconds: 5));
+
+    expect(ble.links, [
+      for (var i = 0; i < 3; i++) ...[
+        'connect f4:7f:ad:38:ca:a2',
+        'disconnect f4:7f:ad:38:ca:a2',
+      ],
+    ]);
+    expect(find.text('1 station put to sleep.'), findsOneWidget);
+  });
+
+  testWidgets('drops a launcher shortcut that comes in mid-switch', (
+    tester,
+  ) async {
+    final ble = _FakeBle()..connectDelay = const Duration(seconds: 1);
+    await _open(tester, ble);
+    ble.updateScanResult(
+      BleDevice(deviceId: 'f4:7f:ad:38:ca:a2', name: 'LHB-D20A32D4'),
+    );
+    await tester.pump();
+    await tester.tap(find.byTooltip('Put all to sleep'));
+    await tester.pump(const Duration(milliseconds: 100));
+    await _comeBack(tester, shortcut: 'on');
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Scan again'));
+    await tester.pump();
+    ble.updateScanResult(
+      BleDevice(deviceId: 'f4:7f:ad:38:ca:a2', name: 'LHB-D20A32D4'),
+    );
+    await tester.pump(const Duration(seconds: 5));
+
+    expect(ble.writes.map((write) => write.value), [
+      [0x00],
+    ]);
+  });
+
+  testWidgets('a launcher shortcut still switches when the scan ends first', (
+    tester,
+  ) async {
+    final ble = _FakeBle();
+    await _open(tester, ble, shortcut: 'sleep');
+    await tester.pump(const Duration(seconds: 19));
+    ble.updateScanResult(
+      BleDevice(deviceId: 'f4:7f:ad:38:ca:a2', name: 'LHB-D20A32D4'),
+    );
+    // The scan's 20 s are up before the shortcut's 2 s wait.
+    await tester.pump(const Duration(milliseconds: 1500));
+    await tester.pumpAndSettle();
+
+    expect(ble.writes.map((write) => write.value), [
+      [0x00],
+    ]);
+    expect(find.text('1 station put to sleep.'), findsOneWidget);
+  });
+
+  testWidgets('a scan stopped while starting leaves no timer behind', (
+    tester,
+  ) async {
+    final ble = _FakeBle()..startScanDelay = const Duration(milliseconds: 200);
+    await _open(tester, ble);
+    await tester.tap(find.text('Help'));
+    await tester.pump(const Duration(seconds: 5));
+    await tester.tap(find.text('Stations'));
+    await tester.pump();
+
+    // Past the first scan's 20 s, but not the second's.
+    await tester.pump(const Duration(seconds: 16));
+    expect(find.text('Looking for base stations'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.text('No base stations found'), findsOneWidget);
+  });
+
+  testWidgets(
+    'coming back to the app scans nothing under a sheet or Settings',
+    (tester) async {
+      final ble = _FakeBle();
+      await _open(tester, ble);
+      ble.updateScanResult(
+        BleDevice(deviceId: 'f4:7f:ad:38:ca:a2', name: 'LHB-D20A32D4'),
+      );
+      await tester.pump();
+
+      await tester.tap(find.text('LHB-D20A32D4'));
+      await tester.pumpAndSettle();
+      await _comeBack(tester);
+      await tester.pumpAndSettle();
+      expect(find.byType(V2StationSheet), findsOneWidget);
+
+      await tester.tapAt(const Offset(200, 100));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+      await _comeBack(tester);
+      await tester.pumpAndSettle();
+      expect(find.byType(SettingsPage), findsOneWidget);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(ble.scans, 1);
+      expect(find.text('LHB-D20A32D4'), findsOneWidget);
+    },
+  );
+
+  testWidgets('a launcher shortcut closes an open sheet and carries on', (
+    tester,
+  ) async {
+    final ble = _FakeBle()..connectDelay = const Duration(seconds: 1);
+    await _open(tester, ble);
+    ble.updateScanResult(
+      BleDevice(deviceId: 'f4:7f:ad:38:ca:a2', name: 'LHB-D20A32D4'),
+    );
+    await tester.pump();
+    await tester.tap(find.text('LHB-D20A32D4'));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    await _comeBack(tester, shortcut: 'sleep');
+    await tester.pump();
+    expect(find.byType(V2StationSheet), findsNothing);
+    expect(ble.scans, 2);
+    ble.updateScanResult(
+      BleDevice(deviceId: 'f4:7f:ad:38:ca:a2', name: 'LHB-D20A32D4'),
+    );
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(seconds: 2));
+
+    expect(ble.writes.map((write) => write.value), [
+      [0x00],
+    ]);
+    // The sheet's read let go before the shortcut connected.
+    expect(ble.links, [
+      for (var i = 0; i < 2; i++) ...[
+        'connect f4:7f:ad:38:ca:a2',
+        'disconnect f4:7f:ad:38:ca:a2',
+      ],
+    ]);
+  });
+
+  testWidgets('the permission message scrolls at large text sizes', (
+    tester,
+  ) async {
+    _largeTextPhone(tester);
+    // Overflow would already have failed the test.
+    await _open(tester, _FakeBle(permitted: false));
+    await tester.scrollUntilVisible(find.text('Allow'), 100);
+    await tester.pump();
+    expect(find.text('Allow').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('the empty list message scrolls at large text sizes', (
+    tester,
+  ) async {
+    _largeTextPhone(tester);
+    await _open(tester, _FakeBle());
+    await tester.pump(const Duration(seconds: 20));
+    expect(find.text('No base stations found'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Scan again'), 100);
+    await tester.pump();
+    expect(find.text('Scan again').hitTestable(), findsOneWidget);
   });
 }

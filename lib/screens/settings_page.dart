@@ -129,10 +129,13 @@ class SettingsPage extends StatelessWidget {
     );
     Widget heading(String text) => Padding(
       padding: const EdgeInsets.fromLTRB(8, 16, 8, 8),
-      child: Text(
-        text,
-        style: theme.textTheme.titleSmall?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
+      child: Semantics(
+        header: true,
+        child: Text(
+          text,
+          style: theme.textTheme.titleSmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
         ),
       ),
     );
@@ -183,7 +186,7 @@ class SettingsPage extends StatelessWidget {
                 title: const Text('Standby instead of sleep'),
                 subtitle: const Text(
                   'Only works on Base Station 2.0. 1.0 stations have no standby and still go to sleep. '
-                  'On 2.0s, the sleep buttons and the Sleep all shortcut use standby instead.',
+                  "On 2.0s, the list's Sleep buttons and the Sleep all shortcut use standby instead.",
                 ),
                 value: settings.standby,
                 onChanged: settings.setStandby,
