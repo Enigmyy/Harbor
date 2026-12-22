@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shortcut_all_on">All on</string>
+    <string name="shortcut_all_on_long">Switch all stations on</string>
+    <string name="shortcut_sleep_all">Sleep all</string>
+    <string name="shortcut_sleep_all_long">Put all stations to sleep</string>
+</resources>

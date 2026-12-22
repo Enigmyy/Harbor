@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 18 72 72">
+  <!-- Same artwork as the Android adaptive icon, cropped and rounded the way a launcher shows it. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#111D2E"/>
+      <stop offset="1" stop-color="#1387B8"/>
+    </linearGradient>
+    <clipPath id="icon">
+      <rect x="18" y="18" width="72" height="72" rx="18"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#icon)">
+    <rect width="108" height="108" fill="url(#sky)"/>
+    <path fill="#FFFFFF" d="M71.19,42.2 A24.75,24.75 0 1 1 36.81,42.2 A3.75,3.75 0 0 1 42.02,47.59 A17.25,17.25 0 1 0 65.98,47.59 A3.75,3.75 0 0 1 71.19,42.2 Z M46.5,70 L61.5,70 L58.2,46 L49.8,46 Z M46.5,41.5 L61.5,41.5 L61.5,44.25 L46.5,44.25 Z M47,31.25 L54,23 L61,31.25 Z"/>
+    <path fill="#C7D5E0" d="M54,70 L61.5,70 L58.2,46 L54,46 Z M54,41.5 L61.5,41.5 L61.5,44.25 L54,44.25 Z M54,31.25 L54,23 L61,31.25 Z"/>
+    <path fill="#66C0F4" d="M49.4,33 L54,33 L54,39.75 L49.4,39.75 Z"/>
+    <path fill="#3E9AD6" d="M54,33 L58.6,33 L58.6,39.75 L54,39.75 Z"/>
+  </g>
+</svg>

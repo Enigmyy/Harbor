@@ -1,0 +1,116 @@
+# <img src="docs/logo.svg" alt="" width="40" align="absmiddle"> Harbor
+
+An Android app that switches SteamVR base stations (lighthouses) on and off over Bluetooth,
+so they don't have to be unplugged after every VR session. It works with both Valve Base
+Station 2.0 and HTC Vive Base Station 1.0.
+
+<p align="center">
+  <img src="docs/screenshots/stations.png" alt="The station list" width="250">
+  <img src="docs/screenshots/station.png" alt="A 2.0 station's panel, with On, Standby and Sleep" width="250">
+  <img src="docs/screenshots/room.png" alt="The Room tab, with each station's signal, response time, state and channel" width="250">
+</p>
+
+> Harbor is in early development.
+
+> [!WARNING]
+> Harbor comes with no warranty, and that includes your base stations. Bricking one is very
+> unlikely: Harbor only sends the same Bluetooth power commands that SteamVR's own power
+> management uses, and it never touches a station's firmware or settings. Still, you use it at
+> your own risk, and its author can't be held responsible if a station stops working.
+
+## Features
+
+- Finds the base stations near your phone.
+- **Base Station 2.0:** shows whether a station is on, in standby or asleep, and switches it
+  between the three.
+- **Base Station 1.0:** wakes a station or puts it to sleep, using the ID printed on its back.
+  Standby only exists on 2.0 stations, so a 1.0 is either on or asleep.
+  Harbor saves the ID once a command with it goes through. This follows the public protocol documentation and
+  hasn't been tried on a 1.0 station yet.
+- Lets you give each station a nickname, like "Left of the TV".
+- **Switching several at once:** the All stations card switches every station on or puts them
+  all to sleep, and each station in the list has its own sleep button. A 1.0 joins in once its
+  ID is saved.
+- **Groups:** put stations in a group, like "Office", and switch the whole group on or to sleep.
+- **Shortcuts:** long-press the Harbor icon for "All on" and "Sleep all", or drag them onto your
+  home screen.
+- **Room tab:** a live view of each station's signal and Bluetooth response time, plus the state
+  and channel of 2.0 stations, with a warning when two 2.0 stations share a channel. Harbor
+  stays connected to the stations while the tab is open.
+- Everywhere else it connects only while it sends a command, then lets go of the station.
+- **Settings:** a light, dark or system theme, and standby instead of sleep for 2.0 stations
+  when switching from the list or a shortcut. You can also forget every saved nickname, group
+  and ID there, and open a Bluetooth log to copy into a bug report.
+- Needs only Android's Nearby devices permission, never your location.
+
+### Planned
+
+Nothing at the moment. Ideas and bug reports go in [Issues](../../issues).
+
+## Requirements
+
+- Android 12 or newer
+- A phone with Bluetooth Low Energy
+
+### What about iPhone?
+
+Harbor is Android-only for now. It's built with Flutter, and its Bluetooth library supports iOS
+too, so an iPhone version is possible later. The project doesn't have an iOS build set up yet,
+though, and it hasn't been tried on an iPhone. Building for iOS also needs a Mac with Xcode.
+
+## Installing
+
+Harbor is installed by sideloading the APK.
+
+1. On your phone, download the latest `.apk` from the
+   [Releases page](../../releases).
+2. Open the downloaded file. If Android asks, allow your browser or file manager to install
+   unknown apps.
+3. Tap **Install**.
+
+To update, install a newer APK over the old one. Your nicknames and saved IDs stay.
+
+If you installed an earlier test build, uninstall it. Harbor 1.0.0 has a new app ID, so it
+installs next to the test build instead of updating it, and the test build's nicknames, groups
+and saved IDs don't carry over.
+
+## Building
+
+Harbor is a Flutter app. With the [Flutter SDK](https://docs.flutter.dev/get-started/install)
+installed:
+
+```sh
+flutter pub get
+flutter run
+```
+
+Run the checks with `flutter analyze` and `flutter test`.
+
+`flutter build apk` builds a release APK. It's signed with the key set in
+`android/key.properties` if that file exists (git ignores it):
+
+```properties
+storeFile=/path/to/release.jks
+storePassword=store-password
+keyAlias=key-alias
+keyPassword=key-password
+```
+
+Without it, release builds are signed with the debug key. The APKs on the Releases page use the
+project's release key, and Android won't update an app with an APK signed by a different key.
+To switch between a release and your own build, uninstall Harbor first.
+
+## Documentation
+
+The [wiki](../../wiki) covers using Harbor, troubleshooting,
+how the app is built, and the Bluetooth protocol the base stations speak.
+
+## License
+
+Harbor is free software: you can redistribute it and/or modify it under the terms of the
+GNU General Public License as published by the Free Software Foundation, either version 3
+of the License, or (at your option) any later version.
+
+Harbor is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without
+even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See
+[LICENSE](LICENSE) for the full text.
