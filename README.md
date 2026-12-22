@@ -2,15 +2,16 @@
 
 An Android app that switches SteamVR base stations (lighthouses) on and off over Bluetooth,
 so they don't have to be unplugged after every VR session. It works with both Valve Base
-Station 2.0 and HTC Vive Base Station 1.0.
+Station 2.0 and HTC Vive Base Station 1.0. If you use a Valve Index, HTC Vive or another SteamVR
+headset with base stations, this is for you.
+
+**[Download the latest APK](../../releases/latest)** · Android 12+ · [Wiki](../../wiki)
 
 <p align="center">
   <img src="docs/screenshots/stations.png" alt="The station list" width="250">
   <img src="docs/screenshots/station.png" alt="A 2.0 station's panel, with On, Standby and Sleep" width="250">
-  <img src="docs/screenshots/room.png" alt="The Room tab, with each station's signal, response time, state and channel" width="250">
+  <img src="docs/screenshots/room.png" alt="The Room tab: how many stations are connected, and each one's signal, response time, state and channel" width="250">
 </p>
-
-> Harbor is in early development.
 
 > [!WARNING]
 > Harbor comes with no warranty, and that includes your base stations. Bricking one is very
@@ -25,8 +26,8 @@ Station 2.0 and HTC Vive Base Station 1.0.
   between the three.
 - **Base Station 1.0:** wakes a station or puts it to sleep, using the ID printed on its back.
   Standby only exists on 2.0 stations, so a 1.0 is either on or asleep.
-  Harbor saves the ID once a command with it goes through. This follows the public protocol documentation and
-  hasn't been tried on a 1.0 station yet.
+  Harbor saves the ID once a command with it goes through. 1.0 support follows the public
+  protocol documentation but hasn't been tried on a real 1.0 station yet.
 - Lets you give each station a nickname, like "Left of the TV".
 - **Switching several at once:** the All stations card switches every station on or puts them
   all to sleep, and each station in the list has its own sleep button. A 1.0 joins in once its
@@ -38,19 +39,21 @@ Station 2.0 and HTC Vive Base Station 1.0.
   and in words like "Strong" or "Slow", plus the state and channel of 2.0 stations. It shows how
   many stations are connected, says when one can't be reached, suggests moving closer when the
   signal is weak, and warns when two 2.0 stations share a channel. Harbor stays connected to
-  the stations while the tab is open.
-- Everywhere else it connects only while it sends a command, then lets go of the station.
+  the stations while the tab is open; everywhere else it connects only while it sends a command.
 - **Help tab:** what Harbor needs, what to try when stations don't show up or won't switch,
   and how to update a base station's firmware.
 - **Settings:** a light, dark or system theme; how long a scan lasts; how often the Room tab
   checks the stations; and standby instead of sleep for 2.0 stations when switching from the
   list or a shortcut. You can clear nicknames, the found stations, or every saved nickname,
   group and ID, and open a Bluetooth log to copy into a bug report.
-- Needs only Android's Nearby devices permission, never your location.
+- Needs only Android's Nearby devices permission, never your location, and has no internet
+  permission.
 
-### Planned
+### Ideas
 
-Nothing at the moment. Ideas and bug reports go in [Issues](../../issues).
+Being looked into, with no promises: a Google Play release, an iPhone version, and a PC
+companion that shows which tracker sees which station. Ideas and bug reports go in
+[Issues](../../issues).
 
 ## Requirements
 
@@ -73,11 +76,8 @@ Harbor is installed by sideloading the APK.
    unknown apps.
 3. Tap **Install**.
 
-To update, install a newer APK over the old one. Your nicknames and saved IDs stay.
-
-If you installed an earlier test build, uninstall it. Harbor 1.0.0 has a new app ID, so it
-installs next to the test build instead of updating it, and the test build's nicknames, groups
-and saved IDs don't carry over.
+To update, install a newer APK over the old one. Your nicknames, groups, saved IDs and
+settings stay.
 
 ## Building
 
@@ -122,4 +122,4 @@ even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE
 
 ## AI
 
-This app was tested, debugged and helped created using claude to save time during development.
+Claude helped write, test and debug this app, to save time during development.
