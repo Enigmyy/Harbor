@@ -66,4 +66,21 @@ void main() {
     await saved.setGroup('HTC BS 3A34CD', '');
     expect(saved.groups, ['Office']);
   });
+
+  test('clears nicknames but keeps groups and 1.0 IDs', () async {
+    final saved = await SavedStations.load();
+    await saved.setNickname('LHB-D20A32D4', 'Left of the TV');
+    await saved.setGroup('LHB-D20A32D4', 'Office');
+    await saved.setV1Id('HTC BS 3A34CD', '12AB34CD');
+    var notified = false;
+    saved.addListener(() => notified = true);
+
+    await saved.clearNicknames();
+
+    expect(notified, isTrue);
+    final loaded = await SavedStations.load();
+    expect(loaded.nickname('LHB-D20A32D4'), isNull);
+    expect(loaded.group('LHB-D20A32D4'), 'Office');
+    expect(loaded.v1Id('HTC BS 3A34CD'), '12AB34CD');
+  });
 }

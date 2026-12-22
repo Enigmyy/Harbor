@@ -39,13 +39,20 @@ class SavedStations extends ChangeNotifier {
       _save('group:$name', group.trim());
 
   /// Clears every nickname, group and 1.0 ID, but not the settings.
-  Future<void> forgetAll() async {
+  Future<void> forgetAll() => _removeWhere(
+    (key) =>
+        key.startsWith('nickname:') ||
+        key.startsWith('v1Id:') ||
+        key.startsWith('group:'),
+  );
+
+  Future<void> clearNicknames() =>
+      _removeWhere((key) => key.startsWith('nickname:'));
+
+  Future<void> _removeWhere(bool Function(String key) test) async {
     final writes = [
       for (final key in _prefs.keys.toList())
-        if (key.startsWith('nickname:') ||
-            key.startsWith('v1Id:') ||
-            key.startsWith('group:'))
-          _prefs.remove(key),
+        if (test(key)) _prefs.remove(key),
     ];
     notifyListeners();
     await Future.wait(writes);

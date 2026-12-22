@@ -11,7 +11,7 @@ class Settings extends ChangeNotifier {
   static Future<Settings> load() async => Settings._(
     await SharedPreferencesWithCache.create(
       cacheOptions: const SharedPreferencesWithCacheOptions(
-        allowList: {'theme', 'standby'},
+        allowList: {'theme', 'standby', 'scanSeconds', 'roomSeconds'},
       ),
     ),
   );
@@ -26,6 +26,13 @@ class Settings extends ChangeNotifier {
   /// instead of sleep. 1.0s have no standby.
   bool get standby => _prefs.getBool('standby') ?? false;
 
+  Duration get scanDuration =>
+      Duration(seconds: _prefs.getInt('scanSeconds') ?? 20);
+
+  /// How often the Room tab checks each station.
+  Duration get roomInterval =>
+      Duration(seconds: _prefs.getInt('roomSeconds') ?? 1);
+
   Future<void> setThemeMode(ThemeMode mode) async {
     final write = _prefs.setString('theme', mode.name);
     notifyListeners();
@@ -39,6 +46,18 @@ class Settings extends ChangeNotifier {
     await write;
   }
 
+  Future<void> setScanDuration(Duration duration) async {
+    final write = _prefs.setInt('scanSeconds', duration.inSeconds);
+    notifyListeners();
+    await write;
+  }
+
+  Future<void> setRoomInterval(Duration interval) async {
+    final write = _prefs.setInt('roomSeconds', interval.inSeconds);
+    notifyListeners();
+    await write;
+  }
+
   /// Android draws the launch screen before Flutter starts, so it gets told
   /// which theme to use for next time.
   Future<void> syncLaunchTheme() =>
@@ -47,3 +66,6 @@ class Settings extends ChangeNotifier {
 
 /// The version name Android has for this install, like 0.1.0.
 Future<String?> appVersion() => _channel.invokeMethod<String>('appVersion');
+
+/// Hands [url] to the browser. Harbor has no internet permission of its own.
+Future<void> openUrl(String url) => _channel.invokeMethod<void>('openUrl', url);
