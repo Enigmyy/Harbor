@@ -8,9 +8,9 @@ headset with base stations, this is for you.
 **[Download the latest APK](../../releases/latest)** · Android 12+ · [Wiki](../../wiki)
 
 <p align="center">
-  <img src="docs/screenshots/stations.png" alt="The station list" width="250">
-  <img src="docs/screenshots/station.png" alt="A 2.0 station's panel, with On, Standby and Sleep" width="250">
+  <img src="docs/screenshots/stations.png" alt="The station list, with On and Sleep buttons for all stations, each group and each station" width="250">
   <img src="docs/screenshots/room.png" alt="The Room tab: how many stations are connected, and each one's signal, response time, state and channel" width="250">
+  <img src="docs/screenshots/help.png" alt="The Help tab, with tips for when stations don't show up or won't switch" width="250">
 </p>
 
 > [!WARNING]
@@ -29,9 +29,9 @@ headset with base stations, this is for you.
   Harbor saves the ID once a command with it goes through. 1.0 support follows the public
   protocol documentation but hasn't been tried on a real 1.0 station yet.
 - Lets you give each station a nickname, like "Left of the TV".
-- **Switching several at once:** the All stations card switches every station on or puts them
-  all to sleep, and each station in the list has its own sleep button. A 1.0 joins in once its
-  ID is saved.
+- **Switching several at once:** the All stations card's **On** and **Sleep** buttons switch
+  every station on or put them all to sleep, and each station in the list has its own **Sleep**
+  button. A 1.0 joins in once its ID is saved.
 - **Groups:** put stations in a group, like "Office", and switch the whole group on or to sleep.
 - **Shortcuts:** long-press the Harbor icon for "All on" and "Sleep all", or drag them onto your
   home screen.
