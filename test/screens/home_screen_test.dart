@@ -229,6 +229,38 @@ void main() {
     expect(find.text('No base stations found'), findsOneWidget);
   });
 
+  testWidgets('Help tab shows its tips and stops the scan', (tester) async {
+    final ble = _FakeBle();
+    await _open(tester, ble);
+
+    await tester.tap(find.text('Help'));
+    await tester.pump();
+
+    expect(find.text('What you need'), findsOneWidget);
+    expect(find.text("Stations don't show up"), findsOneWidget);
+    expect(find.byTooltip('Scan again'), findsNothing);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    await tester.scrollUntilVisible(find.text('Still stuck?'), 200);
+    expect(find.text("A station shows up but won't switch"), findsOneWidget);
+    expect(find.text('Room tab'), findsOneWidget);
+  });
+
+  testWidgets('Help tab works without permission or Bluetooth', (tester) async {
+    await _open(tester, _FakeBle(permitted: false));
+    await tester.tap(find.text('Help'));
+    await tester.pump();
+    expect(find.text('What you need'), findsOneWidget);
+    expect(find.text('Allow'), findsNothing);
+  });
+
+  testWidgets('Help tab works with Bluetooth off', (tester) async {
+    await _open(tester, _FakeBle(availability: AvailabilityState.poweredOff));
+    await tester.tap(find.text('Help'));
+    await tester.pump();
+    expect(find.text('What you need'), findsOneWidget);
+    expect(find.text('Bluetooth is off'), findsNothing);
+  });
+
   testWidgets('asks for Nearby devices before scanning', (tester) async {
     await _open(tester, _FakeBle(permitted: false));
 
@@ -614,7 +646,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
 
     // The fake's 0x02 reads as channel 2 and as standby.
-    expect(find.text('-55 dBm'), findsOneWidget);
+    expect(find.text('-55 dBm · Strong'), findsOneWidget);
     expect(find.text('Standby'), findsOneWidget);
     expect(find.text('2'), findsOneWidget);
     expect(ble.connected, {'f4:7f:ad:38:ca:a2'});

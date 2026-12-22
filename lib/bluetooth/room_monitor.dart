@@ -12,8 +12,10 @@ import 'package:universal_ble/universal_ble.dart';
 const v2ChannelCharacteristic = '00001524-1212-efde-1523-785feabcd124';
 
 /// What the Room tab shows for one station. power and channel only come from 2.0s.
+/// unreachable means the last attempt failed and a retry is pending.
 typedef StationReading = ({
   bool connected,
+  bool unreachable,
   int? rssi,
   Duration? responseTime,
   V2Power? power,
@@ -22,6 +24,16 @@ typedef StationReading = ({
 
 const StationReading _notConnected = (
   connected: false,
+  unreachable: false,
+  rssi: null,
+  responseTime: null,
+  power: null,
+  channel: null,
+);
+
+const StationReading _unreachable = (
+  connected: false,
+  unreachable: true,
   rssi: null,
   responseTime: null,
   power: null,
@@ -31,7 +43,7 @@ const StationReading _notConnected = (
 // Kept short. A station that's off or out of range holds up all the others while we wait on it.
 const _timeout = Duration(seconds: 5);
 
-/// Keeps every station connected while the Room tab is open and samples each about once a second.
+/// Keeps every station connected while the Room tab is open and samples each one every [interval].
 class RoomMonitor extends ChangeNotifier {
   RoomMonitor({this.interval = const Duration(seconds: 1)});
 
@@ -181,6 +193,7 @@ class RoomMonitor extends ChangeNotifier {
       final channel = value.firstOrNull;
       return (
         connected: true,
+        unreachable: false,
         rssi: rssi,
         responseTime: median,
         power: power,
@@ -202,7 +215,7 @@ class RoomMonitor extends ChangeNotifier {
       bleLog.add('room $id failed: $reason, retrying in 10 s');
       // also cancels a connect that's still pending
       await UniversalBle.disconnect(id, timeout: _timeout);
-      return _notConnected;
+      return _unreachable;
     }
   }
 }

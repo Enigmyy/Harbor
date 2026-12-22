@@ -7,6 +7,7 @@ import 'package:harbor/bluetooth/v1_power.dart';
 import 'package:harbor/bluetooth/v2_power.dart';
 import 'package:harbor/saved_stations.dart';
 import 'package:harbor/screens/harbor_background.dart';
+import 'package:harbor/screens/help_view.dart';
 import 'package:harbor/screens/room_view.dart';
 import 'package:harbor/screens/settings_page.dart';
 import 'package:harbor/screens/v1_station_sheet.dart';
@@ -44,7 +45,8 @@ class _HomeScreenState extends State<HomeScreen> {
   final _monitor = RoomMonitor();
   var _status = _Status.checking;
   var _scanning = false;
-  var _showRoom = false;
+  // Stations, Room, Help.
+  var _tab = 0;
   var _opening = false;
   var _switching = false;
   String? _switchingNow;
@@ -56,6 +58,8 @@ class _HomeScreenState extends State<HomeScreen> {
   late final StreamSubscription<BleDevice> _scanResults;
   late final StreamSubscription<AvailabilityState> _availability;
   late final AppLifecycleListener _lifecycle;
+
+  bool get _showRoom => _tab == 1;
 
   @override
   void initState() {
@@ -111,10 +115,11 @@ class _HomeScreenState extends State<HomeScreen> {
         _selectTab(0);
         _shortcutOn = shortcut == 'on';
       }
-      if (_showRoom) {
-        _watchRoom();
-      } else {
-        await _startScan();
+      switch (_tab) {
+        case 0:
+          await _startScan();
+        case 1:
+          _watchRoom();
       }
     } on UniversalBleException {
       _scanTimer?.cancel();
@@ -186,12 +191,11 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _selectTab(int index) {
-    final room = index == 1;
-    if (room == _showRoom || _switching) return;
-    setState(() => _showRoom = room);
-    if (room) {
-      // Android connects more reliably when it isn't also scanning.
-      _stopScan();
+    if (index == _tab || _switching) return;
+    setState(() => _tab = index);
+    // Only Stations scans. Room connects more reliably without a scan running.
+    if (index != 0) _stopScan();
+    if (_showRoom) {
       _watchRoom();
     } else {
       _monitor.stop().ignore();
@@ -203,8 +207,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final version = StationVersion.fromName(name);
     // The scan filter should already guarantee this, but it's radio data.
     if (name == null || version == null) return;
-    // A straggler from the scan the Room tab just stopped. The monitor isn't watching it.
-    if (_showRoom) return;
+    // A straggler from the scan another tab just stopped. The monitor isn't watching it.
+    if (_tab != 0) return;
     final isNew = !_stations.containsKey(device.deviceId);
     setState(() {
       _stations[device.deviceId] = (
@@ -236,7 +240,7 @@ class _HomeScreenState extends State<HomeScreen> {
     // would take the sheet's connection down with it.
     await _monitor.stop();
     _opening = false;
-    if (!mounted || _showRoom) return;
+    if (!mounted || _tab != 0) return;
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -365,7 +369,7 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [LighthouseMark(), Text('Harbor')],
         ),
         actions: [
-          if (_status == _Status.ready && !_showRoom)
+          if (_status == _Status.ready && _tab == 0)
             IconButton(
               tooltip: 'Scan again',
               onPressed: _scanning || _switching ? null : _refresh,
@@ -384,7 +388,9 @@ class _HomeScreenState extends State<HomeScreen> {
               )
             : null,
       ),
+      // Help shows whatever the Bluetooth state, as that's often what's wrong.
       body: switch (_status) {
+        _ when _tab == 2 => const HelpView(),
         _Status.checking => const Center(child: CircularProgressIndicator()),
         _Status.needsPermission => _Message(
           icon: Icons.bluetooth_searching,
@@ -434,6 +440,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             readings: _monitor.readings,
             saved: widget.saved,
+            interval: _monitor.interval,
           ),
         ),
         _Status.ready when _stations.isEmpty => _Message(
@@ -458,12 +465,13 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       },
       bottomNavigationBar: NavigationBar(
-        selectedIndex: _showRoom ? 1 : 0,
+        selectedIndex: _tab,
         animationDuration: Duration.zero,
         onDestinationSelected: _selectTab,
         destinations: const [
           NavigationDestination(icon: Icon(Icons.sensors), label: 'Stations'),
           NavigationDestination(icon: Icon(Icons.radar), label: 'Room'),
+          NavigationDestination(icon: Icon(Icons.help_outline), label: 'Help'),
         ],
       ),
     );

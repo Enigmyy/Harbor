@@ -108,6 +108,7 @@ const _stations = {_v2: StationVersion.v2, _v1: StationVersion.v1};
 
 const StationReading _notConnected = (
   connected: false,
+  unreachable: false,
   rssi: null,
   responseTime: null,
   power: null,
@@ -173,7 +174,14 @@ void main() {
       ..start({_v1: StationVersion.v1, _v2: StationVersion.v2});
     await tester.pump(const Duration(seconds: 6));
 
-    expect(monitor.readings[_v1], _notConnected);
+    expect(monitor.readings[_v1], (
+      connected: false,
+      unreachable: true,
+      rssi: null,
+      responseTime: null,
+      power: null,
+      channel: null,
+    ));
     expect(monitor.readings[_v2]!.connected, isTrue);
     // cancelled, and not retried right away
     expect(ble.calls, contains(('disconnect', _v1)));
@@ -182,6 +190,22 @@ void main() {
     // tried again about 10s after the first one timed out
     await tester.pump(const Duration(seconds: 12));
     expect(ble.calls.where((call) => call == ('connect', _v1)), hasLength(2));
+    await _stop(tester, monitor);
+  });
+
+  testWidgets('clears unreachable once a station connects again', (
+    tester,
+  ) async {
+    final ble = _install()..unreachable.add(_v1);
+    final monitor = RoomMonitor()..start({_v1: StationVersion.v1});
+    await tester.pump(const Duration(seconds: 6));
+    expect(monitor.readings[_v1]!.unreachable, isTrue);
+
+    ble.unreachable.clear();
+    await tester.pump(const Duration(seconds: 12));
+
+    expect(monitor.readings[_v1]!.connected, isTrue);
+    expect(monitor.readings[_v1]!.unreachable, isFalse);
     await _stop(tester, monitor);
   });
 
